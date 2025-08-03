@@ -9,6 +9,19 @@ import {
 } from '../types';
 import { SearchService as ISearchService, SearchContext } from '../types/services';
 
+// Internal search result row type
+interface SearchResultRow {
+  content_id: string;
+  document_id: string;
+  title: string;
+  content: string;
+  document_title: string;
+  url: string;
+  framework: string;
+  category?: string;
+  rank: number;
+}
+
 export class SearchService implements ISearchService {
   private db = getDatabaseManager();
 
@@ -83,7 +96,7 @@ export class SearchService implements ISearchService {
     
     const rows = database.prepare(sqlQuery).all(...params);
     
-    return rows.map((row: any) => this.mapRowToSearchResult(row, query.query));
+    return rows.map((row: unknown) => this.mapRowToSearchResult(row as SearchResultRow, query.query));
   }
 
   async semanticSearch(query: string, _embeddings: number[]): Promise<SearchResult[]> {
@@ -107,7 +120,7 @@ export class SearchService implements ISearchService {
       LIMIT 10
     `).all(`%${partialQuery}%`, `%${partialQuery}%`);
     
-    return suggestions.map((row: any) => row.title);
+    return suggestions.map((row: unknown) => (row as { title: string }).title);
   }
 
   async getRelatedContent(documentId: string, limit: number = 5): Promise<SearchResult[]> {
@@ -116,7 +129,7 @@ export class SearchService implements ISearchService {
     // Get the document's content to find related documents
     const doc = database.prepare(`
       SELECT title, content FROM search_index WHERE document_id = ?
-    `).get(documentId) as any;
+    `).get(documentId) as { title: string; content: string } | undefined;
     
     if (!doc) {
       return [];
@@ -161,7 +174,7 @@ export class SearchService implements ISearchService {
     return terms.map(term => `${term}*`).join(' OR ');
   }
 
-  private mapRowToSearchResult(row: any, originalQuery: string): SearchResult {
+  private mapRowToSearchResult(row: SearchResultRow, originalQuery: string): SearchResult {
     const snippet = this.generateSnippet(row.content, originalQuery);
     const highlights = this.generateHighlights(snippet, originalQuery);
     

@@ -147,14 +147,61 @@ export function validateDocumentMetadata(metadata: DocumentMetadata): void {
 }
 
 export function sanitizeQuery(query: string): string {
-  return query.trim().replace(/[<>]/g, '');
+  if (typeof query !== 'string') {
+    throw new ValidationError('Query must be a string');
+  }
+  return query.trim().replace(/[<>&"']/g, '');
 }
 
 export function sanitizeUrl(url: string): string {
+  if (typeof url !== 'string' || url.trim().length === 0) {
+    throw new ValidationError('URL must be a non-empty string');
+  }
+  
   try {
-    const parsed = new URL(url);
+    const parsed = new URL(url.trim());
+    // Only allow http and https protocols
+    if (!['http:', 'https:'].includes(parsed.protocol)) {
+      throw new ValidationError('URL must use HTTP or HTTPS protocol');
+    }
     return parsed.toString();
-  } catch {
+  } catch (error) {
+    if (error instanceof ValidationError) {
+      throw error;
+    }
     throw new ValidationError('Invalid URL format');
+  }
+}
+
+/**
+ * Validates and sanitizes file paths to prevent directory traversal
+ */
+export function sanitizePath(path: string): string {
+  if (typeof path !== 'string') {
+    throw new ValidationError('Path must be a string');
+  }
+  
+  // Remove directory traversal attempts
+  const sanitized = path.replace(/\.\./g, '').replace(/[\/\\]+/g, '/');
+  
+  if (sanitized.length === 0) {
+    throw new ValidationError('Path cannot be empty after sanitization');
+  }
+  
+  return sanitized;
+}
+
+/**
+ * Validates database identifiers to prevent SQL injection
+ */
+export function validateId(id: string): void {
+  if (typeof id !== 'string' || id.trim().length === 0) {
+    throw new ValidationError('ID must be a non-empty string');
+  }
+  
+  // UUID v4 format validation
+  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!uuidRegex.test(id)) {
+    throw new ValidationError('ID must be a valid UUID v4');
   }
 }

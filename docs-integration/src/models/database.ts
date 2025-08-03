@@ -5,10 +5,18 @@ import { join } from 'path';
 import { existsSync, mkdirSync } from 'fs';
 import { homedir } from 'os';
 
+/**
+ * SQLite database manager for the documentation system
+ * Handles schema creation, migrations, and performance optimization
+ */
 export class DatabaseManager {
   private db: Database.Database | null = null;
   private dbPath: string;
 
+  /**
+   * Initialize database manager
+   * @param dbPath Optional custom database path, defaults to ~/.claudecode/docs.db
+   */
   constructor(dbPath?: string) {
     // Default to ~/.claudecode/docs.db
     this.dbPath = dbPath || join(homedir(), '.claudecode', 'docs.db');
@@ -20,6 +28,10 @@ export class DatabaseManager {
     }
   }
 
+  /**
+   * Initialize database connection and schema
+   * Sets up WAL mode for better concurrency and foreign key constraints
+   */
   async initialize(): Promise<void> {
     if (this.db) {
       return;
@@ -140,23 +152,35 @@ export class DatabaseManager {
   private async createIndexes(): Promise<void> {
     if (!this.db) throw new Error('Database not initialized');
 
-    // Performance indexes
-    this.db.exec(`CREATE INDEX IF NOT EXISTS idx_documents_framework ON documents(framework)`);
-    this.db.exec(`CREATE INDEX IF NOT EXISTS idx_documents_type ON documents(type)`);
-    this.db.exec(`CREATE INDEX IF NOT EXISTS idx_documents_team_shared ON documents(team_shared)`);
-    this.db.exec(`CREATE INDEX IF NOT EXISTS idx_documents_status ON documents(status)`);
-    this.db.exec(`CREATE INDEX IF NOT EXISTS idx_document_content_document_id ON document_content(document_id)`);
-    this.db.exec(`CREATE INDEX IF NOT EXISTS idx_document_content_path ON document_content(path)`);
-    this.db.exec(`CREATE INDEX IF NOT EXISTS idx_crawl_history_status ON crawl_history(status)`);
-    this.db.exec(`CREATE INDEX IF NOT EXISTS idx_cache_expires_at ON cache(expires_at)`);
+    // Performance indexes - using a transaction for atomic creation
+    const transaction = this.db.transaction(() => {
+      this.db!.exec(`CREATE INDEX IF NOT EXISTS idx_documents_framework ON documents(framework)`);
+      this.db!.exec(`CREATE INDEX IF NOT EXISTS idx_documents_type ON documents(type)`);
+      this.db!.exec(`CREATE INDEX IF NOT EXISTS idx_documents_team_shared ON documents(team_shared)`);
+      this.db!.exec(`CREATE INDEX IF NOT EXISTS idx_documents_status ON documents(status)`);
+      this.db!.exec(`CREATE INDEX IF NOT EXISTS idx_documents_updated_at ON documents(updated_at)`);
+      this.db!.exec(`CREATE INDEX IF NOT EXISTS idx_document_content_document_id ON document_content(document_id)`);
+      this.db!.exec(`CREATE INDEX IF NOT EXISTS idx_document_content_path ON document_content(path)`);
+      this.db!.exec(`CREATE INDEX IF NOT EXISTS idx_document_content_title ON document_content(title)`);
+      this.db!.exec(`CREATE INDEX IF NOT EXISTS idx_crawl_history_status ON crawl_history(status)`);
+      this.db!.exec(`CREATE INDEX IF NOT EXISTS idx_crawl_history_document_id ON crawl_history(document_id)`);
+      this.db!.exec(`CREATE INDEX IF NOT EXISTS idx_cache_expires_at ON cache(expires_at)`);
+      this.db!.exec(`CREATE INDEX IF NOT EXISTS idx_settings_key ON settings(key)`);
+    });
+    
+    transaction();
   }
 
+  /**
+   * Run database schema migrations
+   * Checks current version and applies necessary updates
+   */
   async migrate(): Promise<void> {
     if (!this.db) throw new Error('Database not initialized');
 
     // Check current schema version
-    const versionRow = this.db.prepare('SELECT value FROM settings WHERE key = ?').get('schema_version') as any;
-    const currentVersion = versionRow ? parseInt(versionRow.value as string) : 0;
+    const versionRow = this.db.prepare('SELECT value FROM settings WHERE key = ?').get('schema_version') as { value: string } | undefined;
+    const currentVersion = versionRow ? parseInt(versionRow.value) : 0;
 
     // Run migrations
     if (currentVersion < 1) {
@@ -199,9 +223,34 @@ export class DatabaseManager {
     this.db.exec('VACUUM');
   }
 
-  async cleanupExpiredCache(): Promise<void> {
+  async cleanupExpiredCache(): Promise<number> {
     if (!this.db) throw new Error('Database not initialized');
-    this.db.prepare('DELETE FROM cache WHERE expires_at IS NOT NULL AND expires_at < unixepoch()').run();
+    const result = this.db.prepare('DELETE FROM cache WHERE expires_at IS NOT NULL AND expires_at < unixepoch()').run();
+    return result.changes;
+  }
+
+  /**
+   * Optimize database performance by running ANALYZE
+   */
+  async analyze(): Promise<void> {
+    if (!this.db) throw new Error('Database not initialized');
+    this.db.exec('ANALYZE');
+  }
+
+  /**
+   * Get database statistics
+   */
+  async getStats(): Promise<{ size: number; pageCount: number; pageSize: number }> {
+    if (!this.db) throw new Error('Database not initialized');
+    
+    const pageCount = this.db.prepare('PRAGMA page_count').get() as { page_count: number };
+    const pageSize = this.db.prepare('PRAGMA page_size').get() as { page_size: number };
+    
+    return {
+      size: pageCount.page_count * pageSize.page_size,
+      pageCount: pageCount.page_count,
+      pageSize: pageSize.page_size
+    };
   }
 }
 

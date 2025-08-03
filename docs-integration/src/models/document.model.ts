@@ -1,5 +1,6 @@
 // Document data access layer
 
+import Database from 'better-sqlite3';
 import { DatabaseManager } from './database';
 import { 
   Document, 
@@ -9,6 +10,42 @@ import {
   DocumentSummary 
 } from '../types';
 import { v4 as uuidv4 } from 'uuid';
+
+// Internal database row types
+interface DatabaseDocumentRow {
+  id: string;
+  title: string;
+  url: string;
+  type: 'prebuilt' | 'custom';
+  framework: string;
+  version?: string;
+  description: string;
+  crawl_date: number;
+  last_updated: number;
+  team_shared: number;
+  team_id?: string;
+  status: 'active' | 'updating' | 'error';
+  language: string;
+  tags: string;
+  category: string;
+  official_source: number;
+  crawl_depth: number;
+  page_count: number;
+  size: number;
+}
+
+interface DatabaseContentRow {
+  id: string;
+  document_id: string;
+  path: string;
+  title: string;
+  content: string;
+  html_content: string;
+  headings: string;
+  code_blocks: string;
+  links: string;
+  embeddings: string;
+}
 
 export class DocumentModel {
   constructor(private db: DatabaseManager) {}
@@ -74,7 +111,7 @@ export class DocumentModel {
     return newDocument;
   }
 
-  private insertContent(database: any, documentId: string, content: DocumentContent): void {
+  private insertContent(database: Database.Database, documentId: string, content: DocumentContent): void {
     database.prepare(`
       INSERT INTO document_content (
         id, document_id, path, title, content, html_content,
@@ -117,7 +154,7 @@ export class DocumentModel {
       SELECT * FROM document_content WHERE document_id = ? ORDER BY path
     `).all(id);
 
-    return this.mapRowToDocument(documentRow, contentRows);
+    return this.mapRowToDocument(documentRow as DatabaseDocumentRow, contentRows as DatabaseContentRow[]);
   }
 
   async findAll(filter?: DocumentFilter): Promise<DocumentSummary[]> {
@@ -288,10 +325,10 @@ export class DocumentModel {
       SELECT * FROM document_content WHERE document_id = ? ORDER BY path
     `).all(documentId);
 
-    return rows.map(this.mapRowToContent);
+    return rows.map((row: unknown) => this.mapRowToContent(row as DatabaseContentRow));
   }
 
-  private mapRowToDocument(documentRow: any, contentRows: any[]): Document {
+  private mapRowToDocument(documentRow: DatabaseDocumentRow, contentRows: DatabaseContentRow[]): Document {
     return {
       id: documentRow.id,
       title: documentRow.title,
@@ -318,7 +355,7 @@ export class DocumentModel {
     };
   }
 
-  private mapRowToContent(row: any): DocumentContent {
+  private mapRowToContent(row: DatabaseContentRow): DocumentContent {
     return {
       id: row.id,
       path: row.path,
