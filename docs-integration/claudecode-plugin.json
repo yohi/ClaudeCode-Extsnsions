@@ -1,0 +1,169 @@
+{
+  "name": "claudecode-docs-integration",
+  "version": "0.1.0",
+  "description": "Comprehensive documentation integration for ClaudeCode with @docs-like functionality",
+  "author": "ClaudeCode Docs Integration Team",
+  "license": "MIT",
+  
+  "claudecode": {
+    "minVersion": "1.0.0",
+    "maxVersion": "2.0.0"
+  },
+
+  "main": "dist/claudecode-integration/index.js",
+  "types": "dist/claudecode-integration/index.d.ts",
+
+  "commands": [
+    {
+      "name": "docs",
+      "description": "Access and search technical documentation",
+      "usage": "claude docs <command> [args] [flags]",
+      "category": "documentation",
+      "examples": [
+        {
+          "command": "claude docs react hooks",
+          "description": "Search for React hooks documentation"
+        },
+        {
+          "command": "claude docs list --framework vue",
+          "description": "List all Vue.js documentation"
+        },
+        {
+          "command": "claude docs config set maxResults 10",
+          "description": "Configure maximum search results"
+        }
+      ]
+    }
+  ],
+
+  "permissions": [
+    "filesystem:read",
+    "filesystem:write",
+    "network:outbound",
+    "storage:local"
+  ],
+
+  "configuration": {
+    "properties": {
+      "format": {
+        "type": "string",
+        "enum": ["markdown", "plain", "json"],
+        "default": "markdown",
+        "description": "Default output format for documentation"
+      },
+      "maxResults": {
+        "type": "number",
+        "minimum": 1,
+        "maximum": 20,
+        "default": 5,
+        "description": "Maximum number of search results to display"
+      },
+      "previewLength": {
+        "type": "number",
+        "minimum": 50,
+        "maximum": 1000,
+        "default": 200,
+        "description": "Default length for document previews"
+      },
+      "enablePreview": {
+        "type": "boolean",
+        "default": true,
+        "description": "Enable document preview functionality"
+      },
+      "showSources": {
+        "type": "boolean",
+        "default": true,
+        "description": "Show source information in results"
+      },
+      "language": {
+        "type": "string",
+        "enum": ["ja", "en"],
+        "default": "ja",
+        "description": "Interface language"
+      }
+    }
+  },
+
+  "activationEvents": [
+    "onCommand:docs",
+    "onLanguage:markdown",
+    "onLanguage:typescript",
+    "onLanguage:javascript"
+  ],
+
+  "contributes": {
+    "commands": [
+      {
+        "command": "docs",
+        "title": "Documentation Search",
+        "category": "ClaudeCode Docs"
+      }
+    ],
+    
+    "keybindings": [
+      {
+        "command": "docs",
+        "key": "ctrl+shift+d",
+        "mac": "cmd+shift+d",
+        "when": "editorTextFocus"
+      }
+    ],
+
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "docs",
+          "when": "true"
+        }
+      ]
+    }
+  },
+
+  "dependencies": {
+    "better-sqlite3": "^9.0.0",
+    "cheerio": "^1.0.0-rc.12",
+    "puppeteer": "^21.0.0",
+    "axios": "^1.5.0"
+  },
+
+  "engines": {
+    "node": ">=18.0.0"
+  },
+
+  "scripts": {
+    "build": "tsc",
+    "watch": "tsc --watch",
+    "test": "jest",
+    "lint": "eslint src/**/*.ts",
+    "docs:install": "node scripts/install-docs.js"
+  },
+
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/claudecode/docs-integration"
+  },
+
+  "keywords": [
+    "claudecode",
+    "documentation",
+    "search",
+    "docs",
+    "integration",
+    "typescript",
+    "react",
+    "vue",
+    "angular"
+  ],
+
+  "categories": [
+    "Documentation",
+    "Search",
+    "Productivity"
+  ],
+
+  "icon": "docs-icon.png",
+  "galleryBanner": {
+    "color": "#1e1e1e",
+    "theme": "dark"
+  }
+}
